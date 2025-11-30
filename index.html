@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sistem Manajemen Bahan Ajar UT</title>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <header class="app-header">
+        <h1><i class="fas fa-book"></i> Sistem Manajemen Bahan Ajar UT</h1>
+        <nav class="main-nav">
+          <button
+            v-for="tab in tabs"
+            :key="tab.id"
+            :class="{ active: activeTab === tab.id }"
+            @click="activeTab = tab.id"
+          >
+            <i :class="tab.icon"></i> {{ tab.name }}
+          </button>
+        </nav>
+      </header>
+
+      <main class="main-content">
+        <!-- Stock Management Component -->
+        <!-- Stock Management Component -->
+        <stock-management
+          v-if="activeTab === 'stock'"
+          :materials="materials"
+          :upbjj-list="upbjjList"
+          :kategori-list="kategoriList"
+          @update-materials="handleMaterialsUpdate"
+        ></stock-management>
+
+        <!-- DO Tracking Component -->
+        <do-tracking
+          v-if="activeTab === 'tracking'"
+          :orders="orders"
+          :paketlist="paketList"
+          @update-orders="handleOrdersUpdate"
+        ></do-tracking>
+      </main>
+    </div>
+
+    <!-- Load Templates -->
+    <script type="text/x-template" id="status-badge-template">
+      <!-- Content akan di-load dari file external -->
+    </script>
+
+    <script type="text/x-template" id="app-modal-template">
+      <!-- Content akan di-load dari file external -->
+    </script>
+
+    <script type="text/x-template" id="stock-management-template">
+      <!-- Content akan di-load dari file external -->
+    </script>
+
+    <script type="text/x-template" id="do-tracking-template">
+      <!-- Content akan di-load dari file external -->
+    </script>
+
+    <!-- Load Components -->
+    <script src="js/components/shared/status-badge.js"></script>
+    <script src="js/components/shared/app-modal.js"></script>
+    <script src="js/components/stock-management/stock-management.js"></script>
+    <script src="js/components/do-tracking/do-tracking.js"></script>
+
+    <!-- Services -->
+    <script src="js/services/api.js"></script>
+
+    <!-- App Initialization -->
+    <script src="js/app.js"></script>
+
+    <script>
+      // Load templates from external files
+      async function loadTemplates() {
+        try {
+          const statusBadgeResponse = await fetch(
+            "templates/status-badge.html"
+          );
+          const statusBadgeTemplate = await statusBadgeResponse.text();
+          document.getElementById("status-badge-template").innerHTML =
+            statusBadgeTemplate;
+
+          const appModalResponse = await fetch("templates/app-modal.html");
+          const appModalTemplate = await appModalResponse.text();
+          document.getElementById("app-modal-template").innerHTML =
+            appModalTemplate;
+
+          const stockManagementResponse = await fetch(
+            "templates/stock-management.html"
+          );
+          const stockManagementTemplate = await stockManagementResponse.text();
+          document.getElementById("stock-management-template").innerHTML =
+            stockManagementTemplate;
+
+          const doTrackingResponse = await fetch("templates/do-tracking.html");
+          const doTrackingTemplate = await doTrackingResponse.text();
+          document.getElementById("do-tracking-template").innerHTML =
+            doTrackingTemplate;
+        } catch (error) {
+          console.error("Error loading templates:", error);
+        }
+      }
+
+      // Load templates when page is ready
+      document.addEventListener("DOMContentLoaded", loadTemplates);
+    </script>
+  </body>
+</html>

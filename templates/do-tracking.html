@@ -1,0 +1,287 @@
+<div class="component">
+  <div class="component-header">
+    <h2><i class="fas fa-truck"></i> Tracking Delivery Order</h2>
+    <button class="btn-primary" @click="showAddOrderForm = true">
+      <i class="fas fa-plus"></i> Tambah DO Baru
+    </button>
+  </div>
+
+  <!-- Search -->
+  <div class="search-container">
+    <div class="search-box">
+      <i class="fas fa-search"></i>
+      <input
+        type="text"
+        v-model="searchQuery"
+        placeholder="Cari berdasarkan Nomor DO atau NIM..."
+        @keyup.enter="searchOrders"
+        @keyup.esc="clearSearch"
+      />
+      <button class="btn-secondary" @click="clearSearch" title="Clear (Esc)">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Orders Table -->
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Nomor DO</th>
+          <th>NIM</th>
+          <th>Nama</th>
+          <th>Ekspedisi</th>
+          <th>Paket</th>
+          <th>Tanggal Kirim</th>
+          <th>Total Harga</th>
+          <th>Status Terakhir</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="order in filteredOrders" :key="order.id">
+          <td>{{ order.nomorDo }}</td>
+          <td>{{ order.nim }}</td>
+          <td>{{ order.nama }}</td>
+          <td>{{ order.ekspedisi }}</td>
+          <td>{{ order.paket }}</td>
+          <td>{{ order.tanggalKirim }}</td>
+          <td>{{ formatCurrency(order.total) }}</td>
+          <td>
+            <status-badge :status="getLastStatus(order)"></status-badge>
+          </td>
+          <td class="actions">
+            <button
+              class="btn-detail"
+              @click="viewOrderDetails(order)"
+              title="Detail"
+            >
+              <i class="fas fa-eye"></i>
+            </button>
+            <button
+              class="btn-edit"
+              @click="addProgress(order)"
+              title="Tambah Progress"
+            >
+              <i class="fas fa-plus-circle"></i>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div v-if="filteredOrders.length === 0" class="no-data">
+      <i class="fas fa-inbox"></i>
+      <p>Tidak ada data DO yang ditemukan</p>
+    </div>
+  </div>
+
+  <!-- Add Order Modal -->
+  <app-modal
+    v-if="showAddOrderForm"
+    :title="'Tambah Delivery Order Baru'"
+    :large="true"
+    @close="cancelAddOrder"
+  >
+    <form @submit.prevent="addOrder" class="order-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nomor DO</label>
+          <input
+            type="text"
+            :value="generateDoNumber()"
+            disabled
+            class="disabled-input"
+          />
+        </div>
+        <div class="form-group">
+          <label for="nim">NIM *</label>
+          <input
+            type="text"
+            id="nim"
+            v-model="newOrder.nim"
+            required
+            @keyup.enter="addOrder"
+            placeholder="Contoh: 123456789"
+          />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="nama">Nama *</label>
+          <input
+            type="text"
+            id="nama"
+            v-model="newOrder.nama"
+            required
+            @keyup.enter="addOrder"
+            placeholder="Contoh: Budi Santoso"
+          />
+        </div>
+        <div class="form-group">
+          <label for="ekspedisi">Ekspedisi *</label>
+          <select id="ekspedisi" v-model="newOrder.ekspedisi" required>
+            <option value="">Pilih Ekspedisi</option>
+            <option value="JNE Regular">JNE Regular</option>
+            <option value="JNE Express">JNE Express</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="paket">Paket Bahan Ajar *</label>
+          <select id="paket" v-model="newOrder.paketId" required>
+            <option value="">Pilih Paket</option>
+            <option
+              v-for="paket in paketlist"
+              :key="paket.kode"
+              :value="paket.kode"
+            >
+              {{ paket.kode }} - {{ paket.nama }}
+            </option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="tanggalKirim">Tanggal Kirim</label>
+          <input
+            type="text"
+            id="tanggalKirim"
+            :value="formatDate(new Date())"
+            disabled
+            class="disabled-input"
+          />
+        </div>
+      </div>
+
+      <!-- Package Details -->
+      <div v-if="selectedPaket" class="paket-details">
+        <h4>Detail Paket:</h4>
+        <ul>
+          <li v-for="(item, index) in selectedPaket.isi" :key="index">
+            {{item}}
+          </li>
+        </ul>
+        <div class="total-harga">
+          <strong
+            >Total Harga: {{ formatCurrency(selectedPaket.harga) }}</strong
+          >
+        </div>
+      </div>
+    </form>
+
+    <template #footer>
+      <div class="footer-actions">
+        <button type="button" class="btn-secondary" @click="cancelAddOrder">
+          <i class="fas fa-times"></i> Batal
+        </button>
+        <button type="submit" class="btn-success" @click="addOrder">
+          <i class="fas fa-save"></i> Simpan Delivery Order
+        </button>
+      </div>
+    </template>
+  </app-modal>
+
+  <!-- Order Details Modal -->
+  <app-modal
+    v-if="selectedOrder"
+    :title="'Detail Delivery Order - ' + selectedOrder.nomorDo"
+    :large="true"
+    @close="closeOrderDetails"
+  >
+    <div class="order-info">
+      <div class="info-row">
+        <div class="info-item">
+          <strong>NIM:</strong> {{ selectedOrder.nim }}
+        </div>
+        <div class="info-item">
+          <strong>Nama:</strong> {{ selectedOrder.nama }}
+        </div>
+      </div>
+      <div class="info-row">
+        <div class="info-item">
+          <strong>Ekspedisi:</strong> {{ selectedOrder.ekspedisi }}
+        </div>
+        <div class="info-item">
+          <strong>Paket:</strong> {{ selectedOrder.paket }}
+        </div>
+      </div>
+      <div class="info-row">
+        <div class="info-item">
+          <strong>Tanggal Kirim:</strong> {{ selectedOrder.tanggalKirim }}
+        </div>
+        <div class="info-item">
+          <strong>Total Harga:</strong> {{ formatCurrency(selectedOrder.total)
+          }}
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-section">
+      <h4>Progress Pengiriman</h4>
+      <div class="progress-timeline">
+        <div
+          v-for="progress in selectedOrder.perjalanan"
+          :key="progress.id"
+          class="progress-item"
+        >
+          <div class="progress-time">{{ progress.waktu }}</div>
+          <div class="progress-dot"></div>
+          <div class="progress-content">
+            <div class="progress-status">{{ progress.status }}</div>
+            <div class="progress-keterangan">{{ progress.keterangan }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Progress Form -->
+    <div class="add-progress-form">
+      <h4>Tambah Progress Baru</h4>
+      <form @submit.prevent="submitProgress">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="progress-status">Status</label>
+            <select id="progress-status" v-model="newProgress.status" required>
+              <option value="">Pilih Status</option>
+              <option value="diproses">Diproses</option>
+              <option value="dikirim">Dikirim</option>
+              <option value="dalam perjalanan">Dalam Perjalanan</option>
+              <option value="tiba di tujuan">Tiba di Tujuan</option>
+              <option value="selesai">Selesai</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="progress-waktu">Waktu</label>
+            <input
+              type="text"
+              id="progress-waktu"
+              :value="formatDate(new Date())"
+              disabled
+              class="disabled-input"
+            />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="progress-keterangan">Keterangan *</label>
+          <textarea
+            id="progress-keterangan"
+            v-model="newProgress.keterangan"
+            required
+            placeholder="Masukkan keterangan progress..."
+          ></textarea>
+        </div>
+      </form>
+    </div>
+
+    <template #footer>
+      <div class="footer-actions">
+        <button type="button" class="btn-secondary" @click="closeOrderDetails">
+          <i class="fas fa-times"></i> Tutup
+        </button>
+        <button type="submit" class="btn-success" @click="submitProgress">
+          <i class="fas fa-plus"></i> Tambah Progress
+        </button>
+      </div>
+    </template>
+  </app-modal>
+</div>

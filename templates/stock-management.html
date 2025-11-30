@@ -1,0 +1,411 @@
+<div class="component">
+  <div class="component-header">
+    <h2><i class="fas fa-boxes"></i> Manajemen Stok Bahan Ajar</h2>
+    <button class="btn-primary" @click="openAddModal">
+      <i class="fas fa-plus"></i> Tambah Bahan Ajar
+    </button>
+  </div>
+
+  <!-- Debug Info -->
+  <div
+    v-if="materials && materials.length > 0"
+    style="
+      background: #e8f5e8;
+      padding: 10px;
+      margin-bottom: 15px;
+      border-radius: 4px;
+      font-size: 12px;
+    "
+  >
+    <strong>Data Loaded:</strong>
+    {{ materials.length }} materials | {{ upbjjList.length }} UPBJJ | {{
+    kategoriList.length }} Kategori
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-container">
+    <h3>Filter</h3>
+    <div class="filters">
+      <div class="form-group">
+        <label>UT-Daerah:</label>
+        <select v-model="filters.upbjj" @change="updateKategoriOptions">
+          <option value="">Semua</option>
+          <option v-for="upbjj in upbjjList" :key="upbjj">{{ upbjj }}</option>
+        </select>
+      </div>
+      <div class="form-group" v-if="filters.upbjj">
+        <label>Kategori:</label>
+        <select v-model="filters.kategori">
+          <option value="">Semua</option>
+          <option v-for="kategori in filteredKategoriList" :key="kategori">
+            {{ kategori }}
+          </option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Status Stok:</label>
+        <select v-model="filters.status">
+          <option value="">Semua</option>
+          <option value="aman">Aman</option>
+          <option value="menipis">Menipis</option>
+          <option value="kosong">Kosong</option>
+          <option value="reorder">Perlu Reorder</option>
+        </select>
+      </div>
+      <button class="btn-secondary" @click="resetFilters">
+        <i class="fas fa-redo"></i> Reset Filter
+      </button>
+    </div>
+  </div>
+
+  <!-- Materials Table -->
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Kode</th>
+          <th @click="sorting('judul')">
+            Nama Mata Kuliah
+            <i
+              v-if="sortOrder === 'asc' && sortBy == 'judul'"
+              class="fas fa-sort-up"
+            ></i>
+            <i
+              v-else-if="sortOrder === 'desc' && sortBy == 'judul'"
+              class="fas fa-sort-down"
+            ></i>
+            <i v-else class="fas fa-up-down"></i>
+          </th>
+          <th>Kategori</th>
+          <th>UT-Daerah</th>
+          <th>Lokasi Rak</th>
+          <th @click="sorting('harga')">
+            Harga
+            <i
+              v-if="sortOrder === 'asc' && sortBy == 'harga'"
+              class="fas fa-sort-up"
+            ></i>
+            <i
+              v-else-if="sortOrder === 'desc' && sortBy == 'harga'"
+              class="fas fa-sort-down"
+            ></i>
+            <i v-else class="fas fa-up-down"></i>
+          </th>
+          <th @click="sorting('qty')">
+            Stok
+            <i
+              v-if="sortOrder === 'asc' && sortBy == 'qty'"
+              class="fas fa-sort-up"
+            ></i>
+            <i
+              v-else-if="sortOrder === 'desc' && sortBy == 'qty'"
+              class="fas fa-sort-down"
+            ></i>
+            <i v-else class="fas fa-up-down"></i>
+          </th>
+          <th @click="sorting('safety')">
+            Safety Stock
+            <i
+              v-if="sortOrder === 'asc' && sortBy == 'safety'"
+              class="fas fa-sort-up"
+            ></i>
+            <i
+              v-else-if="sortOrder === 'desc' && sortBy == 'safety'"
+              class="fas fa-sort-down"
+            ></i>
+            <i v-else class="fas fa-up-down"></i>
+          </th>
+          <th>Status</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="material in filteredMaterials" :key="material.kode">
+          <td>{{ material.kode }}</td>
+          <td>{{ material.judul }}</td>
+          <td>{{ material.kategori }}</td>
+          <td>{{ material.upbjj }}</td>
+          <td>{{ material.lokasiRak || '-' }}</td>
+          <td>{{ formatCurrency(material.harga) }}</td>
+          <td>{{ material.qty }} buah</td>
+          <td>{{ material.safety }} buah</td>
+          <td>
+            <div
+              class="status-container"
+              @mouseover="showTooltip(material)"
+              @mouseleave="hideTooltip"
+            >
+              <status-badge :status="getStockStatus(material)"></status-badge>
+              <div
+                v-if="tooltipMaterial === material.kode"
+                class="tooltip"
+                v-html="material.catatanHTML || 'Tidak ada catatan'"
+              ></div>
+            </div>
+          </td>
+          <td class="actions">
+            <button
+              class="btn-edit"
+              @click="editMaterial(material)"
+              title="Edit"
+            >
+              <i class="fas fa-edit"></i>
+            </button>
+            <button
+              class="btn-delete"
+              @click="deleteMaterial(material.kode)"
+              title="Hapus"
+            >
+              <i class="fas fa-trash"></i>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div v-if="filteredMaterials.length === 0" class="no-data">
+      <i class="fas fa-inbox"></i>
+      <p>Tidak ada data yang sesuai dengan filter</p>
+    </div>
+  </div>
+
+  <!-- Add Material Modal -->
+  <app-modal
+    v-if="showAddModal"
+    :title="'Tambah Bahan Ajar Baru'"
+    @close="closeAddModal"
+  >
+    <form @submit.prevent="addMaterial" class="material-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="kode">Kode Mata Kuliah *</label>
+          <input
+            type="text"
+            id="kode"
+            v-model="newMaterial.kode"
+            required
+            @keyup.enter="addMaterial"
+            placeholder="Contoh: EKMA4116"
+          />
+        </div>
+        <div class="form-group">
+          <label for="judul">Nama Mata Kuliah *</label>
+          <input
+            type="text"
+            id="judul"
+            v-model="newMaterial.judul"
+            required
+            @keyup.enter="addMaterial"
+            placeholder="Contoh: Pengantar Manajemen"
+          />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="kategori">Kategori *</label>
+          <select id="kategori" v-model="newMaterial.kategori" required>
+            <option value="">Pilih Kategori</option>
+            <option v-for="kategori in kategoriList" :key="kategori">
+              {{ kategori }}
+            </option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="upbjj">UT-Daerah *</label>
+          <select id="upbjj" v-model="newMaterial.upbjj" required>
+            <option value="">Pilih UT-Daerah</option>
+            <option v-for="upbjj in upbjjList" :key="upbjj">{{ upbjj }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="lokasiRak">Lokasi Rak</label>
+          <input
+            type="text"
+            id="lokasiRak"
+            v-model="newMaterial.lokasiRak"
+            @keyup.enter="addMaterial"
+            placeholder="Contoh: R1-A3"
+          />
+        </div>
+        <div class="form-group">
+          <label for="harga">Harga *</label>
+          <input
+            type="number"
+            id="harga"
+            v-model.number="newMaterial.harga"
+            min="0"
+            required
+            @keyup.enter="addMaterial"
+            placeholder="Contoh: 65000"
+          />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="qty">Jumlah Stok *</label>
+          <input
+            type="number"
+            id="qty"
+            v-model.number="newMaterial.qty"
+            min="0"
+            required
+            @keyup.enter="addMaterial"
+            placeholder="Contoh: 28"
+          />
+        </div>
+        <div class="form-group">
+          <label for="safety">Safety Stock *</label>
+          <input
+            type="number"
+            id="safety"
+            v-model.number="newMaterial.safety"
+            min="0"
+            required
+            @keyup.enter="addMaterial"
+            placeholder="Contoh: 20"
+          />
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="catatanHTML">Catatan (HTML)</label>
+        <textarea
+          id="catatanHTML"
+          v-model="newMaterial.catatanHTML"
+          @keyup.enter="addMaterial"
+          placeholder="Contoh: &lt;em&gt;Edisi 2024&lt;/em&gt;"
+        ></textarea>
+      </div>
+    </form>
+
+    <template #footer>
+      <div class="footer-actions">
+        <button type="button" class="btn-secondary" @click="closeAddModal">
+          <i class="fas fa-times"></i> Batal
+        </button>
+        <button type="submit" class="btn-success" @click="addMaterial">
+          <i class="fas fa-save"></i> Simpan Bahan Ajar
+        </button>
+      </div>
+    </template>
+  </app-modal>
+
+  <!-- Edit Material Modal -->
+  <app-modal
+    v-if="showEditModal"
+    :title="'Edit Bahan Ajar'"
+    @close="closeEditModal"
+  >
+    <form @submit.prevent="updateMaterial" class="material-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="edit-kode">Kode Mata Kuliah *</label>
+          <input
+            type="text"
+            id="edit-kode"
+            v-model="editMaterialData.kode"
+            required
+            @keyup.enter="updateMaterial"
+          />
+        </div>
+        <div class="form-group">
+          <label for="edit-judul">Nama Mata Kuliah *</label>
+          <input
+            type="text"
+            id="edit-judul"
+            v-model="editMaterialData.judul"
+            required
+            @keyup.enter="updateMaterial"
+          />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="edit-kategori">Kategori *</label>
+          <select
+            id="edit-kategori"
+            v-model="editMaterialData.kategori"
+            required
+          >
+            <option value="">Pilih Kategori</option>
+            <option v-for="kategori in kategoriList" :key="kategori">
+              {{ kategori }}
+            </option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="edit-upbjj">UT-Daerah *</label>
+          <select id="edit-upbjj" v-model="editMaterialData.upbjj" required>
+            <option value="">Pilih UT-Daerah</option>
+            <option v-for="upbjj in upbjjList" :key="upbjj">{{ upbjj }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="edit-lokasiRak">Lokasi Rak</label>
+          <input
+            type="text"
+            id="edit-lokasiRak"
+            v-model="editMaterialData.lokasiRak"
+            @keyup.enter="updateMaterial"
+          />
+        </div>
+        <div class="form-group">
+          <label for="edit-harga">Harga *</label>
+          <input
+            type="number"
+            id="edit-harga"
+            v-model.number="editMaterialData.harga"
+            min="0"
+            required
+            @keyup.enter="updateMaterial"
+          />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="edit-qty">Jumlah Stok *</label>
+          <input
+            type="number"
+            id="edit-qty"
+            v-model.number="editMaterialData.qty"
+            min="0"
+            required
+            @keyup.enter="updateMaterial"
+          />
+        </div>
+        <div class="form-group">
+          <label for="edit-safety">Safety Stock *</label>
+          <input
+            type="number"
+            id="edit-safety"
+            v-model.number="editMaterialData.safety"
+            min="0"
+            required
+            @keyup.enter="updateMaterial"
+          />
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="edit-catatanHTML">Catatan (HTML)</label>
+        <textarea
+          id="edit-catatanHTML"
+          v-model="editMaterialData.catatanHTML"
+          @keyup.enter="updateMaterial"
+        ></textarea>
+      </div>
+    </form>
+
+    <template #footer>
+      <div class="footer-actions">
+        <button type="button" class="btn-secondary" @click="closeEditModal">
+          <i class="fas fa-times"></i> Batal
+        </button>
+        <button type="submit" class="btn-success" @click="updateMaterial">
+          <i class="fas fa-save"></i> Update Bahan Ajar
+        </button>
+      </div>
+    </template>
+  </app-modal>
+</div>
